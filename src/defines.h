@@ -13,6 +13,8 @@
 #define BOARD_TEENSY 2 //TEENSY
 #define BOARD_6 6
 
+#define CE_PIN 41
+#define CSN_PIN 03
 
 #define OSZIA_PIN GPIO39
 #define OSZIB_PIN GèIO40

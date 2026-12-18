@@ -1,9 +1,48 @@
 #include <Arduino.h>
-
+#include "main.h"
 #include "defines.h"
 
 #include <Wire.h>
 
+//#include <ADC.h>
+//#include <ADC_util.h>
+
+#include <RF24.h>
+
+#include <SPI.h>
+//#include <Bounce2.h>
+#include "gpio_MCP23S17.h"
+#include <EEPROM.h>
+#include <Adafruit_SSD1306.h>
+#include <elapsedMillis.h>
+
+RF24 radio(CE_PIN, CSN_PIN);
+uint16_t errcounter = 0;
+uint16_t errcounterA = 0;
+uint16_t errcounterB = 0;
+uint16_t errcounterC = 0;
+uint16_t radiocounter = 0;
+const uint64_t pipeOut = 0xABCDABCD71LL; // NOTE: The address in the Transmitter and Receiver code must be the same "0xABCDABCD71LL" | Verici ve Alıcı kodundaki adres aynı olmalıdır
+
+// ********************
+// ACK data ***********
+uint8_t ackData[4] = {31, 32, 33, 34};
+// ********************
+// ********************
+
+elapsedMillis zeitintervall;
+elapsedMillis sinceLastBlink = 0;
+
+uint8_t taste = 'X';
+
+Signal data;
+void ResetData()
+{
+   data.task = 0;
+   data.A = 127; // pot
+   data.B = 127;
+   data.C = 127;
+}
 
 #define LED_PIN 38
 
