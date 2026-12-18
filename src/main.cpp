@@ -1,11 +1,13 @@
 #include <Arduino.h>
+#include <inttypes.h>
+#include <stdlib.h>
+
 #include "main.h"
 #include "defines.h"
 
 #include <Wire.h>
 
-//#include <ADC.h>
-//#include <ADC_util.h>
+#include "analog.h"
 
 #include <RF24.h>
 
@@ -36,6 +38,24 @@ elapsedMillis sinceLastBlink = 0;
 uint8_t taste = 'X';
 
 Signal data;
+
+
+uint16_t lerp(uint16_t a, uint16_t b, float t)
+{
+   return a * (1 - t) + b * t;
+}
+
+uint16_t lerpint(uint16_t a, uint16_t b, uint16_t t)
+{
+   /*
+   Use an integer for your parameter F, with F from 0 to 1024 instead of a float from 0 to 1. Then you can just do:
+  */
+   return (a * (1024 - t) + b * t) >> 10;
+}
+
+
+
+
 void ResetData()
 {
    data.task = 0;
@@ -55,6 +75,8 @@ void setup() {
     delay(2000);
 
     Serial.println("ESP32-S3 gestartet");
+
+    init_analog();
 }
 
 void loop() {

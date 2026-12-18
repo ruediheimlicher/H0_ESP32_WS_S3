@@ -17,7 +17,7 @@
 #define CSN_PIN 03
 
 #define OSZIA_PIN GPIO39
-#define OSZIB_PIN GèIO40
+#define OSZIB_PIN GPIO40
 
 //#define BOARD BOARD_6
 #define ANZEIGE_POT     1
