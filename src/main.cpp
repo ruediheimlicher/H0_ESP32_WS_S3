@@ -1,5 +1,9 @@
 #include <Arduino.h>
 
+#include "defines.h"
+
+#include <Wire.h>
+
 
 #define LED_PIN 38
 
