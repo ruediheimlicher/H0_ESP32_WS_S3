@@ -9,6 +9,16 @@
 #ifndef DEFINES_h
 #define DEFINES_h
 
+#define TEST 1
+
+
+
+#define HI 0xFEFE   // 1111111011111110
+#define LO 0x0202   // 0000001000000010
+#define OPEN 0x02FE // 0000001011111110
+
+#define TIMERINTERVALL 24 // Zeitfenster für Serie
+#define PAUSE 5           // Abstand zwischen Paketen
 
 #define BOARD_TEENSY 2 //TEENSY
 #define BOARD_6 6
@@ -16,8 +26,19 @@
 #define CE_PIN 41
 #define CSN_PIN 03
 
-#define OSZIA_PIN GPIO39
-#define OSZIB_PIN GPIO40
+#define OSZIA_PIN 39
+#define OSZIB_PIN 40
+
+#define ANZLOKS 6
+
+#define ANZLOKALLOKS 6 // anz loks bei lokalem Betrieb
+#define ANZLOKALPOTS 4
+
+#define IMPULSTASK 1
+#define PAUSETASK 2
+
+
+
 
 //#define BOARD BOARD_6
 #define ANZEIGE_POT     1
@@ -72,7 +93,7 @@
 #define  SYNC_PULSE     30;     // 300 µs
 
 
-
+#define STARTWERT 2080 // Nullpunkt
 
 
 #define EEPROM_WRITE 0
@@ -86,6 +107,10 @@
 #define EEPROMEXPOSETTINGS 0x48
 
 #define EEPROMSLAVEINDEX_M 0x56
+
+
+#define CONTROL_PIN 2
+
 
 // defines for PINS
 // links
@@ -104,8 +129,34 @@
 
 #define SLAVEDELAY      0
 
+#include "soc/gpio_struct.h"
 
+// Schneller Pin-Schreibzugriff direkt ueber die GPIO-Register (Ersatz fuer Teensy digitalWriteFast).
+// Pin muss vorher mit pinMode(pin, OUTPUT) konfiguriert sein.
+static inline __attribute__((always_inline)) void digitalWriteFast(uint8_t pin, uint8_t value)
+{
+    if (pin < 32) {
+        if (value) GPIO.out_w1ts = (1UL << pin);
+        else       GPIO.out_w1tc = (1UL << pin);
+    } else {
+        if (value) GPIO.out1_w1ts.val = (1UL << (pin - 32));
+        else       GPIO.out1_w1tc.val = (1UL << (pin - 32));
+    }
+}
 
+// Pin umschalten ohne digitalRead: liest den Zustand aus dem Output-Register.
+static inline __attribute__((always_inline)) void digitalToggleFast(uint8_t pin)
+{
+    if (pin < 32) {
+        uint32_t mask = (1UL << pin);
+        if (GPIO.out & mask) GPIO.out_w1tc = mask;
+        else                 GPIO.out_w1ts = mask;
+    } else {
+        uint32_t mask = (1UL << (pin - 32));
+        if (GPIO.out1.val & mask) GPIO.out1_w1tc.val = mask;
+        else                      GPIO.out1_w1ts.val = mask;
+    }
+}
 #define arrow_width 16
 #define arrow_height 16
 
@@ -141,6 +192,9 @@ static unsigned char pfeil_down[] =
 
 #define arrow_left_width 8
 #define arrow_left_height 8
+
+
+
 
 #endif
 
