@@ -12,7 +12,7 @@
 #include <RF24.h>
 
 #include <SPI.h>
-//#include <Bounce2.h>
+// #include <Bounce2.h>
 #include "gpio_MCP23S17.h"
 #include <EEPROM.h>
 #include <Adafruit_SSD1306.h>
@@ -37,14 +37,13 @@ elapsedMillis sinceLastBlink = 0;
 
 volatile uint16_t timerintervall = TIMERINTERVALL;
 
-//volatile uint16_t aktualcommand = 0;
+// volatile uint16_t aktualcommand = 0;
 unsigned int packetCount = 0;
 
 volatile uint8_t usbtask = 0;
 volatile uint8_t looptask = 0;
 
 volatile uint8_t teensytask = 0;
-
 
 volatile uint16_t commandarray0[32] = {0};
 
@@ -83,6 +82,13 @@ volatile uint8_t weichenstatus = 0;
 volatile uint16_t weichencounter = 0;
 volatile uint8_t tastencounter = 0;
 
+volatile uint8_t loopstatus = 0;
+volatile uint8_t loopcounter = 0;
+volatile uint8_t sourcestatus = 1; // local/USB
+uint8_t oldsourcestatus = 1;
+#define LOCAL 0
+#define USB 1
+
 volatile uint16_t usbweichencounter = 0;
 volatile uint8_t usbgeradecounter = 0;
 volatile uint8_t usbablenkungcounter = 0;
@@ -107,189 +113,182 @@ volatile uint8_t weichenbuffer[4] = {};
 #define WEICHENIMPULSDAUER 0xAF
 #define MAXWEICHENCOUNTER 50
 
-
-
 // Hardware-Timer (Ersatz fuer Teensy IntervalTimer)
 hw_timer_t *paketTimer = NULL;
 
 // IRAM_ATTR: werden aus dem Timer-Interrupt aufgerufen
 void IRAM_ATTR OSZIA_LO(void)
 {
-   if (TEST)
-      digitalWriteFast(OSZIA_PIN, LOW);
+    if (TEST)
+        digitalWriteFast(OSZIA_PIN, LOW);
 }
 
 void IRAM_ATTR OSZIA_HI(void)
 {
-   if (TEST)
-      digitalWriteFast(OSZIA_PIN, HIGH);
+    if (TEST)
+        digitalWriteFast(OSZIA_PIN, HIGH);
 }
-
 
 void IRAM_ATTR OSZIA_TOGG(void)
 {
-   if (TEST)
-      digitalToggleFast(OSZIA_PIN);
+    if (TEST)
+        digitalToggleFast(OSZIA_PIN);
 }
 
 void IRAM_ATTR OSZIB_LO(void)
 {
-   if (TEST)
-      digitalWriteFast(OSZIB_PIN, LOW);
+    if (TEST)
+        digitalWriteFast(OSZIB_PIN, LOW);
 }
 
 void IRAM_ATTR OSZIB_HI(void)
 {
-   if (TEST)
-      digitalWriteFast(OSZIB_PIN, HIGH);
+    if (TEST)
+        digitalWriteFast(OSZIB_PIN, HIGH);
 }
 
 void IRAM_ATTR OSZI_B_TOGG(void)
 {
-   if (TEST)
-      digitalToggleFast(OSZIB_PIN);
+    if (TEST)
+        digitalToggleFast(OSZIB_PIN);
 }
 
 // Timer-ISR, alle timerintervall µs
 void IRAM_ATTR pakettimerfunction(void)
 {
-    //counter++;
-      /*
-    commands
-    LO     0x0202  // 0000001000000010
-    OPEN   0x02FE  // 0000001011111110
-    HI     0xFEFE  // 1111111011111110
-    */
-   uint16_t aktualcommand  = (paketpos < ANZLOKS) ? taskarray[paketpos][bytepos] : 0; // zu schickendes command, 16 bit; während Pause (paketpos >= ANZLOKS) keinen OOB-Read
- if ((bytepos) == 0)
-   {
-      // errcounter++; // 140
-      if (paketpos == 0) // syncsignal
-      {
-         // errcounter++; // 20
-         looptask = IMPULSTASK;
-         // OSZI_A_LO(); // sync
-         // OSZI_B_HI();
-         //  weichenXORcounterD = 0;
-      }
+    // counter++;
+    /*
+  commands
+  LO     0x0202  // 0000001000000010
+  OPEN   0x02FE  // 0000001011111110
+  HI     0xFEFE  // 1111111011111110
+  */
+    uint16_t aktualcommand = (paketpos < ANZLOKS) ? taskarray[paketpos][bytepos] : 0; // zu schickendes command, 16 bit; während Pause (paketpos >= ANZLOKS) keinen OOB-Read
+    if ((bytepos) == 0)
+    {
+        // errcounter++; // 140
+        if (paketpos == 0) // syncsignal
+        {
+            // errcounter++; // 20
+            looptask = IMPULSTASK;
+            // OSZI_A_LO(); // sync
+            // OSZI_B_HI();
+            //  weichenXORcounterD = 0;
+        }
 
-      if ((paketpos == 1))
-      {
-         // OSZI_B_LO();
-      }
+        if ((paketpos == 1))
+        {
+            // OSZI_B_LO();
+        }
 
-      if (paketpos == ANZLOKS) // END LOKS
-      {
-         looptask = PAUSETASK;
-         // weichenXORcounterD = 0;
-      }
+        if (paketpos == ANZLOKS) // END LOKS
+        {
+            looptask = PAUSETASK;
+            // weichenXORcounterD = 0;
+        }
 
-      if (paketpos == ANZLOKS - 1) // Weiche
-      {
-         if ((taskarray[paketpos][3]) == OPEN)
-         {
-            OSZIA_LO();
-         }
-            
-         // weichebyte6 = taskarray[paketpos][2];
-         // weichebyte7 = taskarray[paketpos][3];
-         // sinceweiche = 0;
-         OSZIA_HI();
-      }
-   }
- if ((aktualcommand & (1 << commandpos)) && (paketpos < ANZLOKS)) // bit an pos commandpos: zB LO  0000001000000010
-   {
-      digitalWriteFast(CONTROL_PIN, HIGH);
-   }
-   else
-   {
-      digitalWriteFast(CONTROL_PIN, LOW);
-   }
-
-   if ((paketpos == 1))
-   {
-      // OSZI_B_LO();
-   }
-
-   if ((paketpos == ANZLOKS))
-   {
-      // OSZI_B_LO();
-   }
-
-   if (commandpos < 15)
-   {
-      commandpos++;
-   }
-   else
-   {
-      commandpos = 0;
-      // OSZI_A_HI();
-      bytepos++;
-      if (bytepos >= 20 + paketpause) // Paket fertig
-      {
-         bytepos = 0;
-
-         if (paketpos < paketmax - 1)
-         {
-            paketpos++;                   // jede Lok ein Paket
-            if (paketpos == paketmax - 1) // Paketserie fertig
+        if (paketpos == ANZLOKS - 1) // Weiche
+        {
+            if ((taskarray[paketpos][3]) == OPEN)
             {
-               paketpos = 0;
-               // taskarray[ANZLOKS - 1][3] = HI; // OPEN entfernen, Adresse auf 2,2,2,2 stellen
-               // taskarray[ANZLOKS - 1][15] = HI;
-               // OSZI_B_HI();
+                OSZIA_LO();
             }
-         }
-         else
-         {
-            // paketpos = 0;
-         }
-      }
-   }
-}
 
+            // weichebyte6 = taskarray[paketpos][2];
+            // weichebyte7 = taskarray[paketpos][3];
+            // sinceweiche = 0;
+            OSZIA_HI();
+        }
+    }
+    if ((aktualcommand & (1 << commandpos)) && (paketpos < ANZLOKS)) // bit an pos commandpos: zB LO  0000001000000010
+    {
+        digitalWriteFast(CONTROL_PIN, HIGH);
+    }
+    else
+    {
+        digitalWriteFast(CONTROL_PIN, LOW);
+    }
+
+    if ((paketpos == 1))
+    {
+        // OSZI_B_LO();
+    }
+
+    if ((paketpos == ANZLOKS))
+    {
+        // OSZI_B_LO();
+    }
+
+    if (commandpos < 15)
+    {
+        commandpos++;
+    }
+    else
+    {
+        commandpos = 0;
+        // OSZI_A_HI();
+        bytepos++;
+        if (bytepos >= 20 + paketpause) // Paket fertig
+        {
+            bytepos = 0;
+
+            if (paketpos < paketmax - 1)
+            {
+                paketpos++;                   // jede Lok ein Paket
+                if (paketpos == paketmax - 1) // Paketserie fertig
+                {
+                    paketpos = 0;
+                    // taskarray[ANZLOKS - 1][3] = HI; // OPEN entfernen, Adresse auf 2,2,2,2 stellen
+                    // taskarray[ANZLOKS - 1][15] = HI;
+                    // OSZI_B_HI();
+                }
+            }
+            else
+            {
+                // paketpos = 0;
+            }
+        }
+    }
+} // pakettimerfunction
 
 uint8_t taste = 'X';
 
 Signal data;
 
-
 uint16_t lerp(uint16_t a, uint16_t b, float t)
 {
-   return a * (1 - t) + b * t;
+    return a * (1 - t) + b * t;
 }
 
 uint16_t lerpint(uint16_t a, uint16_t b, uint16_t t)
 {
-   /*
-   Use an integer for your parameter F, with F from 0 to 1024 instead of a float from 0 to 1. Then you can just do:
-  */
-   return (a * (1024 - t) + b * t) >> 10;
+    /*
+    Use an integer for your parameter F, with F from 0 to 1024 instead of a float from 0 to 1. Then you can just do:
+   */
+    return (a * (1024 - t) + b * t) >> 10;
 }
-
-
-
 
 void ResetData()
 {
-   data.task = 0;
-   data.A = 127; // pot
-   data.B = 127;
-   data.C = 127;
+    data.task = 0;
+    data.A = 127; // pot
+    data.B = 127;
+    data.C = 127;
 }
 
 #define LED_PIN 38
 
 uint16_t counter = 0;
 
-void setup() {
+void setup()
+{
     pinMode(LED_PIN, OUTPUT);
     pinMode(CONTROL_PIN, OUTPUT); // noetig fuer digitalWriteFast (setzt nur das Output-Register)
     pinMode(OSZIA_PIN, OUTPUT);
     pinMode(OSZIB_PIN, OUTPUT);
 
     Serial.begin(115200);
-    delay(2000);
+    delay(1000);
 
     Serial.println("ESP32-S3 gestartet");
 
@@ -301,21 +300,35 @@ void setup() {
     timerAlarmWrite(paketTimer, timerintervall, true); // alle timerintervall µs, autoreload
     timerAlarmEnable(paketTimer);
 
+    // Takt fuer Loks
+    pinMode(LOOPLED, OUTPUT);
+    /*
+    // keine Lokalen Pots
+    digitalWrite(POS_A_PIN, 0);
+    pinMode(POS_A_PIN, OUTPUT);
+    digitalWrite(POS_B_PIN, 0);
+    pinMode(POS_B_PIN, OUTPUT);
+    digitalWrite(POS_C_PIN, 0);
+    pinMode(POS_C_PIN, OUTPUT);
+    digitalWrite(POS_D_PIN, 0);
+    pinMode(POS_D_PIN, OUTPUT);
+    */
 }
 
-void loop() {
-    //digitalWrite(LED_PIN, HIGH);
-    //Serial.print(counter);
-    //Serial.println("\tLED EIN ");
-    //delay(50);
-    counter+= 1;
+void loop()
+{
+    // digitalWrite(LED_PIN, HIGH);
+    // Serial.print(counter);
+    // Serial.println("\tLED EIN ");
+    // delay(50);
+    counter += 1;
     if (counter > 0xAFF)
     {
         counter = 0;
         digitalWrite(LED_PIN, !(digitalRead(LED_PIN)));
     }
 
-    //digitalWrite(LED_PIN, LOW);
-    //Serial.println("LED AUS");
-    //delay(50);
+    // digitalWrite(LED_PIN, LOW);
+    // Serial.println("LED AUS");
+    // delay(50);
 }

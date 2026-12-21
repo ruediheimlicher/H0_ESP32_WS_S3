@@ -113,13 +113,8 @@
 
 
 // defines for PINS
-// links
-#define PITCH_PIN A3 // PSB2: A6
-#define YAW_PIN A2   // PCB2: A3
 
-// rechts
-#define ROLL_PIN           A1
-#define THROTTLE_PIN       A0
+#define LOOPLED  LED_BUILTIN
 
 //#define TASTATUR_PIN       A2
 #define TASTE_OFF          0
@@ -139,6 +134,7 @@ static inline __attribute__((always_inline)) void digitalWriteFast(uint8_t pin, 
         if (value) GPIO.out_w1ts = (1UL << pin);
         else       GPIO.out_w1tc = (1UL << pin);
     } else {
+                  // (pin–32):	GPIO.out1_w1ts.val: GPIO.out1_w1ts.val bezeichnet Register von 32 bis 48
         if (value) GPIO.out1_w1ts.val = (1UL << (pin - 32));
         else       GPIO.out1_w1tc.val = (1UL << (pin - 32));
     }
